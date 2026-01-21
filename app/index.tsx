@@ -1,23 +1,60 @@
-import { View, Text, ScrollView, TouchableOpacity, Alert } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Alert, Platform } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { useAlarmStore } from "../store/useAlarmStore";
 import { useState } from "react";
 import { scheduleAlarmNotification } from "../services/NotificationService";
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 export default function Home() {
     const router = useRouter();
     const { alarms, totalMoneyLost, addAlarm, toggleAlarm } = useAlarmStore();
 
-    const handleAddAlarm = async () => {
-        // For MVP, just add an alarm 10 seconds from now for testing
+    const [date, setDate] = useState(new Date());
+    const [showPicker, setShowPicker] = useState(false);
+
+    const onChange = (event: any, selectedDate?: Date) => {
+        const currentDate = selectedDate || date;
+        setShowPicker(Platform.OS === 'ios');
+        setDate(currentDate);
+
+        // On Android, the picker dismisses itself, so we check event type
+        if (Platform.OS === 'android') {
+            if (event.type === 'set') {
+                handleAddAlarm(currentDate);
+            } else {
+                // Cancelled
+            }
+        }
+    };
+
+    const handleAddAlarm = async (selectedTime: Date) => {
+        // If time is in past for today, schedule for tomorrow
         const now = new Date();
-        const alarmTime = new Date(now.getTime() + 10 * 1000);
+        let alarmTime = new Date(selectedTime);
+
+        // If the selected time (hours/minutes) is earlier than now, assume it's for tomorrow.
+        // But wait, 'selectedTime' usually has today's date if picked from a time picker unless configured otherwise.
+        // Let's normalize to today first.
+        alarmTime.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+
+        if (alarmTime < now) {
+            alarmTime.setDate(alarmTime.getDate() + 1);
+        }
 
         // Schedule notification
-        await scheduleAlarmNotification("Wake Up!", "The duck is watching.", 10);
+        await scheduleAlarmNotification("Wake Up!", "The duck is watching.", alarmTime);
 
         addAlarm(alarmTime);
-        Alert.alert("Alarm Set", "Duck will scream in 10 seconds.");
+        Alert.alert("Alarm Set", `Duck will scream at ${alarmTime.toLocaleTimeString()}`);
+    };
+
+    const showTimepicker = () => {
+        setShowPicker(true);
+    };
+
+    const confirmIOSDate = () => {
+        handleAddAlarm(date);
+        setShowPicker(false);
     };
 
     return (
@@ -54,12 +91,32 @@ export default function Home() {
                 )}
             </ScrollView>
 
+            {/* Button to show picker */}
             <TouchableOpacity
-                onPress={handleAddAlarm}
+                onPress={showTimepicker}
                 className="bg-yellow-400 p-4 rounded-full items-center mb-8"
             >
-                <Text className="text-black font-bold text-lg">+ NEW ALARM (10s Test)</Text>
+                <Text className="text-black font-bold text-lg">+ NEW ALARM</Text>
             </TouchableOpacity>
+
+            {/* DateTimePicker Logic */}
+            {showPicker && (
+                <View>
+                    <DateTimePicker
+                        testID="dateTimePicker"
+                        value={date}
+                        mode="time"
+                        is24Hour={true}
+                        display="default"
+                        onChange={onChange}
+                    />
+                    {Platform.OS === 'ios' && (
+                        <TouchableOpacity onPress={confirmIOSDate} className="bg-white p-2 mt-2 rounded items-center">
+                            <Text className="font-bold text-black">Confirm Time</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
 
             <Link href="/alarm" asChild>
                 <TouchableOpacity className="items-center">

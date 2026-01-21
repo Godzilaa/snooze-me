@@ -33,7 +33,14 @@ export async function registerForPushNotificationsAsync() {
     return true;
 }
 
-export async function scheduleAlarmNotification(title: string, body: string, seconds: number) {
+export async function scheduleAlarmNotification(title: string, body: string, date: Date) {
+    const trigger: Notifications.CalendarTriggerInput = {
+        type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+        hour: date.getHours(),
+        minute: date.getMinutes(),
+        repeats: false, // For now, one-time. Later we can add daily repeats.
+    };
+
     await Notifications.scheduleNotificationAsync({
         content: {
             title,
@@ -41,11 +48,7 @@ export async function scheduleAlarmNotification(title: string, body: string, sec
             sound: 'default', // Custom sound later
             data: { type: 'alarm' },
         },
-        trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-            seconds: seconds,
-            repeats: false,
-        },
+        trigger,
     });
 }
 
